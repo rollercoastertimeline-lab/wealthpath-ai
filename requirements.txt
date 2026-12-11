@@ -1,0 +1,16 @@
+streamlit==1.68.0
+python-dotenv>=1,<2
+requests>=2.32,<3
+groq>=0.30,<3
+pandas>=2.2,<4
+numpy>=1.26,<3
+plotly>=6,<7
+yfinance>=0.2.65,<2
+feedparser>=6,<7
+pypdf>=5,<8
+faiss-cpu>=1.10,<2
+sentence-transformers>=4,<7
+pydantic>=2.8,<3
+httpx>=0.28,<1
+# Use the CPU wheel for Streamlit Community Cloud (Linux x86-64, Python 3.12).
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.9.1%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and platform_machine == "x86_64" and python_version == "3.12"

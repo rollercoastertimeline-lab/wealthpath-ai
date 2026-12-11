@@ -1,0 +1,44 @@
+{
+  "smeda-dairy.pdf": [
+    {
+      "page": 7,
+      "text": "The SMEDA dairy shop case study describes a retail milk shop and dairy product outlet serving urban customers in Pakistan. Its example scale and capital reflect the original feasibility case in 2023. For a small shop, use the study to identify site and operating requirements and obtain fresh local quotes before judging affordability."
+    },
+    {
+      "page": 10,
+      "text": "The dairy shop process starts with sourcing milk, followed by receiving and storing it, then retail sale. The study discusses farmers, dairy farms and intermediaries as sourcing channels. Direct refrigerated delivery from a dairy farm is one arrangement considered. Different sourcing channels imply different collection time, transport and quality-control requirements."
+    },
+    {
+      "page": 11,
+      "text": "For a milk shop with fresh dairy, the study describes receiving chilled deliveries, measuring the received quantity and transferring it into shop milk chillers. The plan can require more than one daily delivery when demand changes. Securing a source may involve a supplier advance. Refrigeration and storage affect operating expenses, and supplier terms affect working capital."
+    }
+  ],
+  "smeda-retail.pdf": [
+    {
+      "page": 8,
+      "text": "In SMEDA's medical and dental equipment retail case, stock planning depends on demand and ordering lead times. The example sources products from domestic wholesalers and manufacturers as well as from overseas channels. A new retail shop should distinguish startup shelving and equipment from the inventory it needs to keep on hand."
+    },
+    {
+      "page": 9,
+      "text": "The medical equipment retail feasibility study discusses locating a shop near its target customers, maintaining inventory breadth, training staff, managing costs and developing supplier relationships. Hospitals, clinics and labs are the case study's customers. The inventory and location questions transfer to other shops, while the underlying demand assumptions depend on the specific business."
+    }
+  ],
+  "cfpb-savings.pdf": [
+    {
+      "page": 2,
+      "text": "The CFPB savings worksheet recommends setting a specific savings amount for an emergency fund, purchase or long-term goal. Decide where to keep savings and consider automatic deposits when feasible. Estimate how much to save each week or month by reviewing spending and income, then commit to a recurring amount or a share of income."
+    }
+  ],
+  "sec-goals.txt": [
+    {
+      "page": null,
+      "text": "Investor.gov encourages people to connect investing with concrete financial goals such as retirement or education. A plan should consider how much capital the goal requires, how much the person can afford to invest and the amount of risk they can tolerate. Fraud precautions include investigating an investment professional's background before relying on them."
+    }
+  ],
+  "cfpb-emergency-cashflow.txt": [
+    {
+      "page": null,
+      "text": "The CFPB distinguishes emergency savings from regular monthly spending. An emergency fund provides a cash cushion for unexpected expenses or lost income, and its size depends on the household's circumstances. Cash flow depends on the dates bills are due and income arrives. People with irregular income can track those dates, set aside money during higher-income periods, and discuss due-date adjustments with billers. Keep emergency funds accessible and review the balance after using it."
+    }
+  ]
+}
