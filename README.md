@@ -31,7 +31,9 @@ Streamlit renders the app. Requests connects to Supabase Auth, PostgREST and pub
 
 ### Function calling
 
-The agent sends Groq an allowlist of ten functions and their JSON schemas. Groq chooses a tool and supplies typed arguments. Python validates the arguments, executes a tool, and adds its result as a tool message. Groq can then choose more tools based on those results. After at most ten research rounds, Groq receives a final synthesis request. The UI displays tool names, outcomes, and evidence links. The authenticated data client stays in Streamlit and the agent receives scoped account summaries.
+The agent sends Groq an allowlist of functions and their JSON schemas. Groq chooses tools and supplies typed arguments. Python validates and executes each call and feeds the result back to Groq. When research ends, Python builds the report from tool results, the readiness snapshot, and source-linked excerpts. It checks scenario arithmetic, quote units, currency conversions and evidence references before display. The UI shows tool outcomes and source links. The authenticated data client stays in Streamlit and the agent receives scoped account summaries.
+
+For gold, the report distinguishes GC futures quoted in USD per troy ounce, the notional value of the standard 100-ounce contract, ETF share prices, and local physical gold quotes. Cross-currency figures require a dated provider rate. SMEDA case study figures remain historical, and modeled costs and budgets are labeled as hypothetical. Earlier saved records can be refreshed for current verified figures.
 
 ### RAG and citations
 

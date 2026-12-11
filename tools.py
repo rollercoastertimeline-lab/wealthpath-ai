@@ -3,7 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from business import calculate_business_profit, calculate_investment_scenarios, compare_opportunities
+from business import annual_to_daily, calculate_business_profit, calculate_investment_scenarios, compare_opportunities
+from market import GOLD_SPEC, OIL_SPEC, convert_money, quote_quantity, statistics
 
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
 Fee = Annotated[float, Field(ge=0, le=100)]
@@ -11,6 +12,7 @@ Change = Annotated[float, Field(ge=-100, le=10000)]
 Symbol = Annotated[str, Field(pattern=r"^[A-Za-z0-9^][A-Za-z0-9.^=\-]{0,19}$")]
 Query = Annotated[str, Field(min_length=2, max_length=180)]
 Label = Annotated[str, Field(min_length=1, max_length=180)]
+Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 
 
 class Empty(BaseModel):
@@ -57,9 +59,27 @@ class Opportunity(Empty):
     required_capital: Money
 
 
+class Convert(Empty):
+    amount: Money
+    base: Currency
+    quote: Currency
+
+
+class Quantity(Asset):
+    amount: Money
+    currency: Currency
+
+
+class Production(Empty):
+    annual_quantity: Money
+    days_per_year: Annotated[int, Field(ge=1, le=366)] = 365
+    unit: Literal["litres", "units", "kg"] = "litres"
+
+
 class Comparison(Empty):
     opportunities: Annotated[list[Opportunity], Field(min_length=2, max_length=5)]
     hypothetical_savings: Money | None = None
+    currency: Currency | None = None
 
 
 class Readiness(Empty):
@@ -78,6 +98,12 @@ REGISTRY = {
                                             "and holding-period assessments. Leave unknown inputs unknown."),
     "get_market_price": (Asset, "Get latest available market close with timestamp. Use GC=F for gold futures, "
                                 "PKR=X for USD/PKR, BTC-USD or ETH-USD for cryptocurrency."),
+    "convert_currency": (Convert, "Convert base to quote currency using a verified recent rate. Never reuse an amount "
+                                  "in a different currency. Leave conversions unavailable if no rate is returned."),
+    "calculate_quote_quantity": (Quantity, "Calculate a hypothetical quantity from a sourced unit price and dated FX. "
+                                          "A futures or index benchmark cannot establish retail purchase quantity."),
+    "calculate_daily_production": (Production, "Divide annual volume by explicit calendar or operating days. "
+                                               "Do not treat historical capacity as actual production."),
     "get_historical_prices": (History, "Get historical price performance and recent observations."),
     "calculate_market_volatility": (History, "Calculate annualized historical close-to-close volatility."),
     "search_financial_news": (Search, "Find genuine recent relevant financial headlines. Use short keywords."),
@@ -88,8 +114,9 @@ REGISTRY = {
     "compare_opportunities": (Comparison, "Compare required capital with the account's available capital. "
                                          "Each opportunity must contain just name and required_capital. Discuss risk, "
                                          "income, costs, liquidity and time separately in the report. "
-                                         "Use one account currency. Supply hypothetical_savings only when the user "
-                                         "explicitly provides a different savings amount for comparison."),
+                                         "Set currency to the ledger currency only after converting any foreign prices "
+                                         "with convert_currency. Supply hypothetical_savings in ledger currency only "
+                                         "when the user explicitly provides a different savings amount."),
 }
 
 
@@ -110,13 +137,16 @@ class ResearchTools:
         self.scenario_readiness = scenario_readiness
 
     def allocation_ceiling(self, readiness):
-        return max(row["amount"] for row in readiness["allocations"].values())
+        if readiness.get("status") == "Postpone investing":
+            return 0
+        return max(0, *(row["amount"] for row in readiness["allocations"].values()))
 
     def execute(self, name, raw_arguments):
         if name not in REGISTRY or len(raw_arguments) > 10000:
             raise ValueError("Unknown tool or oversized input.")
         try:
-            args = REGISTRY[name][0].model_validate_json(raw_arguments).model_dump()
+            parsed = REGISTRY[name][0].model_validate_json(raw_arguments)
+            args = parsed.model_dump(exclude_unset=name in {"calculate_business_profit", "calculate_investment_scenarios"})
         except ValidationError as exc:
             fields = ", ".join(".".join(map(str, item["loc"])) for item in exc.errors())
             raise ValueError(f"Invalid arguments: {fields or 'expected a JSON object'}.") from exc
@@ -160,13 +190,41 @@ class ResearchTools:
                                         for item in self.readiness["needs"][:12]]
             return result, []
         if name in ("get_market_price", "get_historical_prices", "calculate_market_volatility"):
-            from market import statistics
             history = self.history(args["symbol"], args.get("period", "6mo"))
             stats = statistics(history)
+            stats["market_source_url"] = history["url"]
+            sources = [{"title": history["source"], "url": history["url"]}]
+            if stats["symbol"] == "GC=F":
+                sources.append(GOLD_SPEC)
+            elif stats["symbol"] == "CL=F":
+                sources.append(OIL_SPEC)
             if name == "get_historical_prices":
                 stats["recent_observations"] = history["rows"][-12:]
                 stats["first_observation"] = history["rows"][0]
-            return stats, [{"title": history["source"], "url": history["url"]}]
+            currency = self.profile.get("currency", "PKR")
+            if name == "get_market_price" and stats["currency"] != currency:
+                try:
+                    conversion = convert_money(stats["price"], stats["currency"], currency, self.history)
+                except (ValueError, RuntimeError, KeyError):
+                    stats["conversion_unavailable"] = True
+                else:
+                    stats["conversion"] = conversion
+                    sources.append(self.fx_source(conversion))
+            return stats, sources
+        if name == "convert_currency":
+            conversion = convert_money(**args, history_provider=self.history)
+            return conversion, [self.fx_source(conversion)] if conversion["fx"] else []
+        if name == "calculate_quote_quantity":
+            history = self.history(args["symbol"], "1mo")
+            quantity = quote_quantity(args["amount"], args["currency"], history, self.history)
+            quantity["market_source_url"] = history["url"]
+            sources = [{"title": history["source"], "url": history["url"]}]
+            if quantity["budget"]["fx"]:
+                sources.append(self.fx_source(quantity["budget"]))
+            return quantity, sources
+        if name == "calculate_daily_production":
+            daily = annual_to_daily(args["annual_quantity"], args["days_per_year"])
+            return {**args, "daily_quantity": daily}, []
         if name in ("search_financial_news", "search_knowledge_base"):
             rows = self.news(args["query"]) if name == "search_financial_news" else self.retrieve(args["query"])
             if not rows:
@@ -183,17 +241,22 @@ class ResearchTools:
         if name == "calculate_business_profit":
             return calculate_business_profit(**args), []
         capital = self.allocation_ceiling(self.readiness) if self.readiness is not None else self.summary["available_capital"]
+        currency = self.profile.get("currency", "PKR")
+        comparable = self.readiness is None or args["currency"] == currency
+        opportunities = args["opportunities"]
+        unmatched = [{**row, "affordable": False, "capital_remaining": None} for row in opportunities]
         result = {
-            "account_available_capital": capital, "currency": self.profile.get("currency", "PKR"),
-            "account_comparison": compare_opportunities(capital, args["opportunities"]),
+            "account_available_capital": capital, "currency": currency, "comparison_currency": args["currency"],
+            "currencies_comparable": comparable,
+            "account_comparison": compare_opportunities(capital, opportunities) if comparable else unmatched,
         }
         if args["hypothetical_savings"] is not None:
             if self.scenario_readiness is not None:
                 scenario = self.scenario_readiness(args["hypothetical_savings"])
                 result["hypothetical_uncommitted_capital"] = scenario["uncommitted_capital"]
                 result["hypothetical_allocation_ceiling"] = self.allocation_ceiling(scenario)
-                result["hypothetical_comparison"] = compare_opportunities(
-                    result["hypothetical_allocation_ceiling"], args["opportunities"])
+                result["hypothetical_comparison"] = (compare_opportunities(
+                    result["hypothetical_allocation_ceiling"], opportunities) if comparable else unmatched)
                 return result, []
             if self.readiness is not None:
                 result["hypothetical_unavailable"] = "A cash-flow forecast for the hypothetical balance is unavailable."
@@ -206,9 +269,15 @@ class ResearchTools:
             result["hypothetical_comparison"] = compare_opportunities(scenario_capital, args["opportunities"])
         return result, []
 
+    @staticmethod
+    def fx_source(conversion):
+        fx = conversion["fx"]
+        return {"title": f"{fx['source']} — {fx['provider_symbol']} exchange-rate observations", "url": fx["url"]}
+
 
 def assess_opportunity(readiness, profile, required_capital, opportunity_risk, liquidity, minimum_holding_months):
-    maximum = max(item["amount"] for item in readiness["allocations"].values())
+    maximum = (0 if readiness.get("status") == "Postpone investing"
+               else max(item["amount"] for item in readiness["allocations"].values()))
     notes = []
     if required_capital is None:
         notes.append("Confirm the required capital, including fees or working capital.")

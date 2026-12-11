@@ -13,8 +13,9 @@
 | `market.py` | `history` fetches CoinGecko or Yahoo Finance data. `statistics` computes returns and annualized volatility from logged daily returns. |
 | `news.py` | Fetches RSS feeds, strips markup, ranks headlines by keyword matches and assigns basic sentiment labels. |
 | `rag.py` | Downloads public sources, extracts PDFs and web text, makes overlapping chunks, embeds them and searches FAISS. Metadata preserves source and physical page. |
-| `tools.py` | Defines the ten allowlisted functions and Pydantic schemas. `ResearchTools.execute` validates model input before dispatch. |
-| `agent.py` | `run_agent` calls Groq, dispatches tools, feeds their results back and collects the report. `safe_report` checks source IDs and removes model-generated links. |
+| `tools.py` | Defines the allowlisted functions and Pydantic schemas. `ResearchTools.execute` validates model input before dispatch. |
+| `agent.py` | `run_agent` calls Groq, dispatches tools, and collects the research evidence. |
+| `report.py` | Builds reports from tool evidence and the readiness snapshot. Checks arithmetic, quote units, FX provenance, contradictions and source links before presentation. |
 | `scripts/ingest.py` | Rebuilds cached vectors and prints source errors. |
 | `scripts/evaluate_rag.py` | Checks whether four representative queries retrieve the expected public documents among the first four results. |
 | `scripts/smoke_live.py` | Checks provider data and can exercise a live Groq task with calculator and RAG tools. |

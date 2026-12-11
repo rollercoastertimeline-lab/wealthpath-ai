@@ -115,7 +115,9 @@ class RetrievalAndAgent(unittest.TestCase):
         report = run_agent(client, "mock", "Compare options", tools)
         self.assertEqual(len(report["activity"]), 2)
         self.assertEqual(report["sources"]["S1"]["page"], 3)
-        self.assertIn("[unverified citation]", report["text"])
+        self.assertIn("Evidence”", report["text"])
+        self.assertIn("[S1]", report["text"])
+        self.assertNotIn("[S9]", report["text"])
 
     def test_comparison_respects_reserves_and_budget_cap_for_a_hypothetical(self):
         records = [record("reserve", 200, "2026-12-01"), record("debt", 100, "2026-12-01"),

@@ -17,6 +17,7 @@ from finance import SETTINGS, SINGLE_SETTINGS, summarize
 from tools import ResearchTools
 from readiness import assess_readiness
 from readiness_ui import dashboard_readiness, money, schedule_editor
+from report import render_report
 
 st.set_page_config(page_title="WealthPath AI", page_icon="🌱", layout="wide")
 st.markdown("""
@@ -285,7 +286,8 @@ def market_explorer(currency):
                 b.metric("Daily change", pct(stats["daily_change_pct"]))
                 c.metric("Weekly change", pct(stats["weekly_change_pct"]))
                 d.metric("Monthly change", pct(stats["monthly_change_pct"]))
-                st.caption(f"As of {stats['timestamp']} · Potentially delayed or cached · "
+                unit = f" · {stats['currency']} per {stats['quote_unit']}" if stats.get("quote_unit") else ""
+                st.caption(f"As of {stats['timestamp']}{unit} · Potentially delayed or cached · "
                            f"Annualized volatility {pct(stats['annualized_volatility_pct'])} · "
                            f"Volume {stats['volume'] if stats['volume'] is not None else 'unavailable'}")
                 frame = pd.DataFrame(data["rows"]).rename(columns={"date": "Date", "close": "Price"})
@@ -398,7 +400,12 @@ def show_report(report, *, widget_key="draft", expanded=False):
     snapshot = report.get("financial_readiness")
     if snapshot:
         st.caption(f"Financial readiness when researched · {snapshot['as_of']} · {snapshot['status']}")
-    st.markdown(report["text"])
+    if report.get("report_version") != 2:
+        st.caption("Earlier saved research. Refresh it to verify current prices, costs and affordability.")
+    if report.get("research_interrupted"):
+        st.caption("The AI provider interrupted research. This partial report uses the evidence collected so far.")
+    st.markdown(render_report(report.get("prompt", ""), report.get("evidence", []), report.get("sources", {}),
+                              readiness=snapshot, currency=report.get("currency") or "ledger currency (unrecorded)"))
     with st.expander("Research activity and sources", expanded=expanded):
         st.write(f"Research status · {report.get('status', 'Completed')}")
         if report.get("limit_reached"):
